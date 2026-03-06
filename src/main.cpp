@@ -1,12 +1,115 @@
 #include <Arduino.h>
+#include <WiFi.h>
+#include <WiFiUdp.h>
+#include <FastLED.h>
+#include <OSCMessage.h>
+#include <OSCBundle.h>
+
+#include "config.h"
+
+CRGB leds[NUM_LEDS];
+WiFiUDP udp;
+uint32_t frameCount = 0;
+
+void onLeds(OSCMessage &msg) {
+    if (msg.size() < 1 || !msg.isBlob(0)) return;
+
+    int blobLen = msg.getBlobLength(0);
+    if (blobLen != NUM_LEDS * 3) {
+        Serial.printf("Bad blob size: %d (expected %d)\n", blobLen, NUM_LEDS * 3);
+        return;
+    }
+
+    uint8_t buf[NUM_LEDS * 3];
+    msg.getBlob(0, buf, blobLen);
+
+    for (int i = 0; i < NUM_LEDS; i++) {
+        leds[i].r = buf[i * 3];
+        leds[i].g = buf[i * 3 + 1];
+        leds[i].b = buf[i * 3 + 2];
+    }
+
+    FastLED.show();
+    frameCount++;
+}
+
+void onBrightness(OSCMessage &msg) {
+    if (msg.size() < 1 || !msg.isInt(0)) return;
+    int val = msg.getInt(0);
+    FastLED.setBrightness(constrain(val, 0, 255));
+    FastLED.show();
+    Serial.printf("Brightness: %d\n", val);
+}
 
 void setup() {
     Serial.begin(115200);
-    delay(1000);
-    Serial.println("Hello from ESP32-S3!");
+    delay(500);
+
+    // FastLED
+    FastLED.addLeds<APA102HD, DATA_PIN, CLOCK_PIN, BGR>(leds, NUM_LEDS);
+    FastLED.setBrightness(BRIGHTNESS);
+    FastLED.clear(true);
+
+    // WiFi
+    Serial.printf("Connecting to %s", WIFI_SSID);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    while (WiFi.status() != WL_CONNECTED) {
+        delay(500);
+        Serial.print(".");
+    }
+    Serial.printf("\nConnected! IP: %s\n", WiFi.localIP().toString().c_str());
+
+    // UDP / OSC
+    udp.begin(OSC_PORT);
+    Serial.printf("OSC listening on port %d\n", OSC_PORT);
 }
 
+
+uint32_t packetCount = 0;
+uint32_t errorCount = 0;
+unsigned long lastStatsTime = 0;
+
 void loop() {
-    Serial.println("Still alive...");
-    delay(2000);
+    int packetSize = udp.parsePacket();
+    if (packetSize > 0) {
+        packetCount++;
+
+        OSCMessage msg;
+        while (packetSize--) {
+            msg.fill(udp.read());
+        }
+
+        if (!msg.hasError()) {
+            msg.dispatch("/leds", onLeds);
+            msg.dispatch("/brightness", onBrightness);
+        } else {
+            errorCount++;
+        }
+    }
+
+    unsigned long now = millis();
+    if (now - lastStatsTime >= 10000) {
+        Serial.printf("[stats] packets=%u frames=%u errors=%u (10s)\n",
+                      packetCount, frameCount, errorCount);
+        packetCount = 0;
+        frameCount = 0;
+        errorCount = 0;
+        lastStatsTime = now;
+    }
 }
+
+// Test pattern: single LED bouncing back and forth
+// int pos = 0;
+// int dir = 1;
+//
+// void loop() {
+//     FastLED.clear();
+//     leds[pos] = CRGB::White;
+//     FastLED.show();
+//
+//     pos += dir;
+//     if (pos >= NUM_LEDS - 1 || pos <= 0) dir = -dir;
+//
+//     delay(20);
+// }
+
