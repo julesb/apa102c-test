@@ -52,6 +52,30 @@ void onLeds(OSCMessage &msg) {
     frameCount++;
 }
 
+void onSolidRgb(OSCMessage &msg) {
+    if (msg.size() < 3) return;
+    CRGB color(
+        constrain(msg.getInt(0), 0, 255),
+        constrain(msg.getInt(1), 0, 255),
+        constrain(msg.getInt(2), 0, 255)
+    );
+    fill_solid(leds, NUM_LEDS, color);
+    FastLED.show();
+    udpLog("Solid RGB: %d,%d,%d\n", color.r, color.g, color.b);
+}
+
+void onSolidHsv(OSCMessage &msg) {
+    if (msg.size() < 3) return;
+    CHSV hsv(
+        constrain(msg.getInt(0), 0, 255),
+        constrain(msg.getInt(1), 0, 255),
+        constrain(msg.getInt(2), 0, 255)
+    );
+    fill_solid(leds, NUM_LEDS, CRGB(hsv));
+    FastLED.show();
+    udpLog("Solid HSV: %d,%d,%d\n", hsv.h, hsv.s, hsv.v);
+}
+
 void onBrightness(OSCMessage &msg) {
     if (msg.size() < 1 || !msg.isInt(0)) return;
     int val = msg.getInt(0);
@@ -121,6 +145,8 @@ void loop() {
 
         if (!msg.hasError()) {
             msg.dispatch("/leds", onLeds);
+            msg.dispatch("/solid/rgb", onSolidRgb);
+            msg.dispatch("/solid/hsv", onSolidHsv);
             msg.dispatch("/brightness", onBrightness);
         } else {
             errorCount++;
