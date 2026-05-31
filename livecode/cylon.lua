@@ -14,8 +14,8 @@ local dot_buf = pb.new(numleds)
 
 
 function init()
-  led.brightness(1)
-  -- led.brightness(255)
+  -- led.brightness(1)
+  led.brightness(255)
   return true
 end
 
@@ -43,9 +43,9 @@ end
 
 function animate(time)
   local bg_color = {r=0, g=0, b=0.0, a=1}
-  local dot_color = {r=0.35, g=0.0, b=1, a=1}
+  local dot_color = {r=1.0, g=1.0, b=1, a=1}
   local dot_speed = 0.2
-  local dot_fade = 0.90
+  local dot_fade = 0.95
 
 
   -- dot_buf:clear(bg_color)

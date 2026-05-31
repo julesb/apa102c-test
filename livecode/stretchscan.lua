@@ -23,7 +23,8 @@ local darkbuf = pb.new(bufsize)
 
 function init()
   led.gamma = 1 -- 2.2
-  led.brightness(1)
+  led.brightness(255)
+  -- led.brightness(1)
   return true
 end
 

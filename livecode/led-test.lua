@@ -15,7 +15,7 @@ local wave_buf = pb.new(bufsize)
 
 
 function init()
-  led.brightness(4)
+  led.brightness(255)
   return true
 end
 
